@@ -13,6 +13,9 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "face_store.h"
+#if CONFIG_DOORLOCK_LCD
+#include "lcd_ui.h"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -356,7 +359,7 @@ static void recognition_task(void *arg)
             banner = result_banner ? result_banner : "locked";
             snprintf(msg, sizeof(msg), "%s", result);
         } else if (face_db_count(s_db) == 0) {
-            snprintf(msg, sizeof(msg), "No faces enrolled. Press the button or use Enroll below.");
+            snprintf(msg, sizeof(msg), "No faces enrolled. Press button 47 to enroll.");
         } else if (n > 0 && hint) {
             snprintf(msg, sizeof(msg), "%s", hint);
         } else if (recog_policy_progress(&s_policy) > 0) {
@@ -530,6 +533,10 @@ void doorlock_app_run(void)
         ESP_LOGE(TAG, "door lock stopped: camera did not start. Door stays locked.");
         return;
     }
+
+#if CONFIG_DOORLOCK_LCD
+    if (lcd_ui_start(s_cam_lock) != ESP_OK) ESP_LOGE(TAG, "LCD did not start; continuing without it");
+#endif
 
     // Models run on core 1; Wi-Fi and the web server mostly use core 0
     xTaskCreatePinnedToCore(recognition_task, "recognize", 20480, NULL, 4, NULL, 1);

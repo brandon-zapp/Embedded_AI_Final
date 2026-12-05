@@ -47,4 +47,38 @@ menu "Door lock"
         range 1 60
         default 5
 
+    config DOORLOCK_LCD
+        bool "Use the 2.0\" LCD on the GDI connector (door lock mode)"
+        default y
+
+    config DOORLOCK_LCD_ROTATE_180
+        bool "LCD: rotate the picture 180 degrees"
+        default n
+        depends on DOORLOCK_LCD
+        help
+            Turn on if the screen shows everything upside down.
+
+    config DOORLOCK_LCD_MIRROR
+        bool "LCD: mirror the camera image (like a mirror)"
+        default y
+        depends on DOORLOCK_LCD
+        help
+            Moving left moves your face left on the screen, which makes it
+            easier to center your face.
+
+    config DOORLOCK_LCD_INVERT_COLORS
+        bool "LCD: invert colors (IPS panels need this)"
+        default y
+        depends on DOORLOCK_LCD
+        help
+            Turn off if black shows up as white and the picture looks like
+            a photo negative.
+
+    config DOORLOCK_LCD_BGR
+        bool "LCD: swap red and blue"
+        default n
+        depends on DOORLOCK_LCD
+        help
+            Turn on if red things show up blue.
+
 endmenu
