@@ -1,9 +1,9 @@
 // Enrolled-face database: stores one embedding per user and finds the closest
 // match by cosine similarity. Pure C, so it can be unit tested on a PC.
 //
-// Embeddings come from the face recognition model (esp-dl / esp-who on the
-// board). FACE_EMB_DIM must match that model's output length; override it with
-// a compile definition once the model is chosen.
+// Embeddings come from the on-board face recognition model (ESP-DL
+// MobileFaceNet, see components/face_ai), which outputs 512 numbers per face.
+// FACE_EMB_DIM must match FACE_AI_EMB_LEN.
 #pragma once
 
 #include <stdbool.h>
@@ -15,7 +15,7 @@ extern "C" {
 #endif
 
 #ifndef FACE_EMB_DIM
-#define FACE_EMB_DIM 128
+#define FACE_EMB_DIM 512
 #endif
 #ifndef FACE_DB_MAX_USERS
 #define FACE_DB_MAX_USERS 16

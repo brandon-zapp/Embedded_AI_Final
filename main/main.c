@@ -1,7 +1,8 @@
 // Door lock firmware entry point.
 //
-// Pick what runs under menuconfig -> "Door lock": the camera bring-up test
-// (main/camera_test.c) or the simulated scenario below.
+// Pick what runs under menuconfig -> "Door lock": the face detection test,
+// the camera bring-up test (both in main/camera_test.c), or the simulated
+// scenario below.
 //
 // The camera, display, and lock hardware aren't connected yet, so this runs a
 // scripted scenario through the real access-control, face-database, and
@@ -19,7 +20,7 @@
 #include "face_db.h"
 #include "sdkconfig.h"
 
-#if CONFIG_DOORLOCK_APP_CAMERA_TEST
+#if CONFIG_DOORLOCK_APP_CAMERA_TEST || CONFIG_DOORLOCK_APP_FACE_TEST
 #include "camera_test.h"
 #endif
 
@@ -136,7 +137,7 @@ static void __attribute__((unused)) run_simulation(void)
 
 void app_main(void)
 {
-#if CONFIG_DOORLOCK_APP_CAMERA_TEST
+#if CONFIG_DOORLOCK_APP_CAMERA_TEST || CONFIG_DOORLOCK_APP_FACE_TEST
     camera_test_run();
 #else
     run_simulation();

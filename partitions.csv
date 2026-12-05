@@ -1,0 +1,7 @@
+# Name,    Type, SubType, Offset,   Size
+# 16 MB flash. The app includes the face models (~1.5 MB), so it gets 7 MB.
+# "storage" is reserved for saving enrolled faces later.
+nvs,       data, nvs,     0x9000,   0x6000,
+phy_init,  data, phy,     0xf000,   0x1000,
+factory,   app,  factory, 0x10000,  7M,
+storage,   data, fat,     ,         1M,

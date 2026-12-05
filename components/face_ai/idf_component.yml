@@ -1,0 +1,5 @@
+dependencies:
+  # Espressif's face models (they pull in esp-dl). Model files are built into
+  # the app image, so the factory partition in partitions.csv must fit them.
+  espressif/human_face_detect: "~0.5.3"
+  espressif/human_face_recognition: "~0.3.4"

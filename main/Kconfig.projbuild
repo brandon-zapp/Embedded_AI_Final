@@ -2,8 +2,10 @@ menu "Door lock"
 
     choice DOORLOCK_APP
         prompt "What the firmware runs"
-        default DOORLOCK_APP_CAMERA_TEST
+        default DOORLOCK_APP_FACE_TEST
 
+        config DOORLOCK_APP_FACE_TEST
+            bool "Face detection test (camera + on-board face AI)"
         config DOORLOCK_APP_CAMERA_TEST
             bool "Camera test (frame stats + browser preview)"
         config DOORLOCK_APP_SIMULATION
