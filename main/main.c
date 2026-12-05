@@ -1,5 +1,8 @@
 // Door lock firmware entry point.
 //
+// Pick what runs under menuconfig -> "Door lock": the camera bring-up test
+// (main/camera_test.c) or the simulated scenario below.
+//
 // The camera, display, and lock hardware aren't connected yet, so this runs a
 // scripted scenario through the real access-control, face-database, and
 // logging components using synthetic face embeddings. Once the camera and
@@ -14,6 +17,11 @@
 #include "access_ctrl.h"
 #include "access_log.h"
 #include "face_db.h"
+#include "sdkconfig.h"
+
+#if CONFIG_DOORLOCK_APP_CAMERA_TEST
+#include "camera_test.h"
+#endif
 
 static const char *TAG = "doorlock";
 
@@ -77,7 +85,7 @@ static void wait_ms(uint32_t ms)
     }
 }
 
-void app_main(void)
+static void __attribute__((unused)) run_simulation(void)
 {
     ESP_LOGI(TAG, "ESP32-S3 door lock firmware started (simulation mode)");
 
@@ -124,4 +132,13 @@ void app_main(void)
         ESP_LOGI(TAG, "scenario complete, repeating in 10 s");
         wait_ms(10000);
     }
+}
+
+void app_main(void)
+{
+#if CONFIG_DOORLOCK_APP_CAMERA_TEST
+    camera_test_run();
+#else
+    run_simulation();
+#endif
 }

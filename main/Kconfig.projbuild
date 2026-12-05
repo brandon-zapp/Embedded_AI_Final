@@ -1,0 +1,24 @@
+menu "Door lock"
+
+    choice DOORLOCK_APP
+        prompt "What the firmware runs"
+        default DOORLOCK_APP_CAMERA_TEST
+
+        config DOORLOCK_APP_CAMERA_TEST
+            bool "Camera test (frame stats + browser preview)"
+        config DOORLOCK_APP_SIMULATION
+            bool "Simulated door lock scenario (no hardware)"
+    endchoice
+
+    config DOORLOCK_WIFI_SSID
+        string "Wi-Fi network name (2.4 GHz)"
+        default ""
+        help
+            Network for the camera preview page. Leave empty to skip Wi-Fi.
+            Stored only in your local sdkconfig, which Git ignores.
+
+    config DOORLOCK_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+endmenu
