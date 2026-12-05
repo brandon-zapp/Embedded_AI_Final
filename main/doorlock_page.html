@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Door Lock</title>
+<style>
+  body { background:#111; color:#eee; font-family:system-ui,sans-serif; margin:0; text-align:center; }
+  #banner { padding:18px 10px; font-size:1.6em; font-weight:bold; transition:background .2s; }
+  .locked { background:#333; } .granted { background:#1b7f3a; } .denied { background:#a32020; }
+  .lockout { background:#b35c00; } .enrolling { background:#1f4fa8; } .error { background:#6b1010; }
+  #msg { font-size:1.15em; margin:10px; min-height:1.4em; }
+  #view { position:relative; display:inline-block; width:640px; max-width:100%; }
+  #view img { width:100%; display:block; }
+  #view canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
+  .panel { max-width:640px; margin:12px auto; padding:10px 14px; background:#1d1d1d; border-radius:8px; text-align:left; }
+  .row { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  input { flex:1; padding:8px; font-size:1em; background:#000; color:#eee; border:1px solid #555; border-radius:4px; }
+  button { padding:8px 14px; font-size:1em; border:0; border-radius:4px; background:#2f6fd6; color:#fff; cursor:pointer; }
+  button.del { background:#7a2a2a; padding:4px 10px; }
+  #stats { color:#999; font-size:.9em; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid #2a2a2a; }
+</style>
+</head>
+<body>
+<div id="banner" class="locked">LOCKED</div>
+<div id="msg">Connecting...</div>
+<div id="view">
+  <img id="cam" src="/capture" alt="camera">
+  <canvas id="ov" width="320" height="240"></canvas>
+</div>
+
+<div class="panel">
+  <b>Enroll a face</b>
+  <div class="row">
+    <input id="name" maxlength="23" placeholder="Name (empty = default name)">
+    <button onclick="enroll()">Enroll</button>
+  </div>
+  <div style="color:#999;font-size:.9em">Look straight at the camera, about arm's length away, until it says Enrolled. The board's button does the same.</div>
+</div>
+
+<div class="panel">
+  <b>Enrolled faces</b>
+  <ul id="users"></ul>
+</div>
+
+<div class="panel" id="stats"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ctx = $('ov').getContext('2d');
+const LABEL = { locked:'LOCKED', granted:'UNLOCKED', denied:'DENIED', lockout:'LOCKED OUT',
+                enrolling:'ENROLLING', error:'ERROR' };
+
+// Camera: request the next frame as soon as one arrives
+$('cam').onload = () => setTimeout(() => $('cam').src = '/capture?' + Date.now(), 50);
+$('cam').onerror = () => setTimeout(() => $('cam').src = '/capture?' + Date.now(), 1000);
+
+async function enroll() {
+  await fetch('/enroll', { method:'POST', body:$('name').value });
+  $('name').value = '';
+}
+async function del(id, name) {
+  if (confirm('Delete ' + name + '?')) await fetch('/delete?id=' + id, { method:'POST' });
+}
+
+let usersKey = '';
+async function poll() {
+  try {
+    const d = await (await fetch('/status')).json();
+    $('banner').className = d.banner;
+    $('banner').textContent = d.banner === 'granted' && d.name ? 'UNLOCKED - ' + d.name : LABEL[d.banner];
+    $('msg').textContent = d.message;
+
+    ctx.clearRect(0, 0, 320, 240);
+    ctx.lineWidth = 2; ctx.font = '12px sans-serif';
+    d.faces.forEach((b, i) => {
+      ctx.strokeStyle = ctx.fillStyle = (i === 0 && d.face_ok) ? '#0f0' : '#fc0';
+      ctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+      ctx.fillText(b.score.toFixed(2), b.x0 + 2, b.y0 > 12 ? b.y0 - 3 : b.y1 + 12);
+    });
+
+    const key = JSON.stringify(d.users);
+    if (key !== usersKey) {
+      usersKey = key;
+      $('users').innerHTML = d.users.length ? '' : '<li>None yet</li>';
+      d.users.forEach(u => {
+        const li = document.createElement('li');
+        li.textContent = u.name;
+        const b = document.createElement('button');
+        b.className = 'del'; b.textContent = 'Delete';
+        b.onclick = () => del(u.id, u.name);
+        li.appendChild(b);
+        $('users').appendChild(li);
+      });
+    }
+
+    $('stats').textContent = 'detect ' + d.detect_ms + ' ms | embed ' + d.embed_ms + ' ms | last match score ' +
+      (d.score > -2 ? d.score.toFixed(2) : '-') + ' | threshold ' + d.thr.toFixed(2) +
+      ' | lock ' + (d.lock_open ? 'OPEN' : 'closed');
+  } catch (e) {
+    $('msg').textContent = 'Lost connection to the board...';
+  }
+  setTimeout(poll, 300);
+}
+poll();
+</script>
+</body>
+</html>

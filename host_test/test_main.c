@@ -8,6 +8,7 @@
 #include "access_ctrl.h"
 #include "access_log.h"
 #include "face_db.h"
+#include "recog_policy.h"
 
 static int g_run, g_fail;
 
@@ -357,6 +358,163 @@ static void test_log_small_buffer(void)
     CHECK(line[0] == '\0');
 }
 
+// ---------- recog_policy ----------
+
+static recog_policy_t new_policy(void)
+{
+    recog_policy_cfg_t cfg;
+    recog_policy_default_config(&cfg, 0.6f);  // 2 matches to grant, decide after 3, rearm 1 s / 4 s
+    recog_policy_t p;
+    CHECK(recog_policy_init(&p, &cfg));
+    return p;
+}
+
+static void test_rp_rejects_bad_config(void)
+{
+    recog_policy_cfg_t cfg;
+    recog_policy_t p;
+    recog_policy_default_config(&cfg, 0.6f);
+    cfg.frames_to_decide = 1;  // fewer than matches_to_grant
+    CHECK(!recog_policy_init(&p, &cfg));
+    recog_policy_default_config(&cfg, 0.6f);
+    cfg.frames_to_decide = RECOG_MAX_WINDOW + 1;
+    CHECK(!recog_policy_init(&p, &cfg));
+    recog_policy_default_config(&cfg, 2.0f);
+    CHECK(!recog_policy_init(&p, &cfg));
+}
+
+static void test_rp_two_matches_grant(void)
+{
+    recog_policy_t p = new_policy();
+    int id = -9;
+    float sc = 0;
+    CHECK(recog_policy_on_face(&p, 3, 0.70f, 1000, &id, &sc) == RECOG_NONE);
+    CHECK(recog_policy_progress(&p) == 1);
+    CHECK(recog_policy_on_face(&p, 3, 0.80f, 1300, &id, &sc) == RECOG_GRANT);
+    CHECK(id == 3);
+    CHECK(fabsf(sc - 0.75f) < 1e-6f);
+    CHECK(recog_policy_progress(&p) == 0);
+}
+
+static void test_rp_one_lucky_frame_not_enough(void)
+{
+    recog_policy_t p = new_policy();
+    int id = -9;
+    float sc = 0;
+    CHECK(recog_policy_on_face(&p, 3, 0.65f, 1000, &id, &sc) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 3, 0.40f, 1300, &id, &sc) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 3, 0.45f, 1600, &id, &sc) == RECOG_DENY);
+    CHECK(id == 3);
+    CHECK(fabsf(sc - 0.65f) < 1e-6f);  // best seen
+}
+
+static void test_rp_match_on_last_frame_grants(void)
+{
+    recog_policy_t p = new_policy();
+    CHECK(recog_policy_on_face(&p, 1, 0.70f, 0, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 1, 0.30f, 300, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 1, 0.75f, 600, NULL, NULL) == RECOG_GRANT);
+}
+
+static void test_rp_different_users_dont_combine(void)
+{
+    recog_policy_t p = new_policy();
+    CHECK(recog_policy_on_face(&p, 1, 0.70f, 0, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 2, 0.70f, 300, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 3, 0.70f, 600, NULL, NULL) == RECOG_DENY);
+}
+
+static void test_rp_unknown_denied(void)
+{
+    recog_policy_t p = new_policy();
+    int id = 0;
+    float sc = 1;
+    recog_policy_on_face(&p, -1, 0.0f, 0, &id, &sc);
+    recog_policy_on_face(&p, -1, 0.0f, 300, &id, &sc);
+    CHECK(recog_policy_on_face(&p, -1, 0.0f, 600, &id, &sc) == RECOG_DENY);
+    CHECK(id == -1);
+}
+
+static void test_rp_nan_never_matches(void)
+{
+    recog_policy_t p = new_policy();
+    recog_policy_on_face(&p, 1, NAN, 0, NULL, NULL);
+    recog_policy_on_face(&p, 1, NAN, 300, NULL, NULL);
+    CHECK(recog_policy_on_face(&p, 1, NAN, 600, NULL, NULL) == RECOG_DENY);
+}
+
+static void test_rp_one_decision_per_visit(void)
+{
+    // A stranger standing in front of the camera for 3 s is one denial, not ten
+    recog_policy_t p = new_policy();
+    int denials = 0;
+    for (uint32_t t = 0; t < 3000; t += 300) {
+        if (recog_policy_on_face(&p, 1, 0.2f, t, NULL, NULL) == RECOG_DENY) denials++;
+    }
+    CHECK(denials == 1);
+}
+
+static void test_rp_rearms_after_face_leaves(void)
+{
+    recog_policy_t p = new_policy();
+    recog_policy_on_face(&p, 1, 0.2f, 0, NULL, NULL);
+    recog_policy_on_face(&p, 1, 0.2f, 300, NULL, NULL);
+    CHECK(recog_policy_on_face(&p, 1, 0.2f, 600, NULL, NULL) == RECOG_DENY);
+    recog_policy_on_no_face(&p, 900);
+    recog_policy_on_no_face(&p, 1700);  // gone 1.1 s
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, 1800, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, 2100, NULL, NULL) == RECOG_GRANT);
+}
+
+static void test_rp_rearms_after_max_time(void)
+{
+    recog_policy_t p = new_policy();
+    recog_policy_on_face(&p, 1, 0.2f, 0, NULL, NULL);
+    recog_policy_on_face(&p, 1, 0.2f, 300, NULL, NULL);
+    CHECK(recog_policy_on_face(&p, 1, 0.2f, 600, NULL, NULL) == RECOG_DENY);
+    // Face stays in view (a frame every 300 ms): nothing decided until 4 s after the denial
+    int decisions = 0;
+    uint32_t t = 900;
+    for (; t < 4600; t += 300) {
+        if (recog_policy_on_face(&p, 1, 0.9f, t, NULL, NULL) != RECOG_NONE) decisions++;
+    }
+    CHECK(decisions == 0);
+    // t = 4800: cooldown over (4.2 s after the denial), so this frame starts a
+    // new attempt and the next one grants
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, t, NULL, NULL) == RECOG_NONE);
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, t + 300, NULL, NULL) == RECOG_GRANT);
+}
+
+static void test_rp_attempt_dropped_if_face_leaves(void)
+{
+    recog_policy_t p = new_policy();
+    recog_policy_on_face(&p, 1, 0.9f, 0, NULL, NULL);
+    recog_policy_on_no_face(&p, 1200);
+    CHECK(recog_policy_progress(&p) == 0);
+    // The earlier match doesn't carry over
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, 1300, NULL, NULL) == RECOG_NONE);
+}
+
+static void test_rp_short_dropout_keeps_attempt(void)
+{
+    recog_policy_t p = new_policy();
+    recog_policy_on_face(&p, 1, 0.9f, 0, NULL, NULL);
+    recog_policy_on_no_face(&p, 300);  // one missed frame
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, 600, NULL, NULL) == RECOG_GRANT);
+}
+
+static void test_rp_wraparound(void)
+{
+    recog_policy_t p = new_policy();
+    uint32_t t = 0xFFFFFF00u;
+    recog_policy_on_face(&p, 1, 0.2f, t, NULL, NULL);
+    recog_policy_on_face(&p, 1, 0.2f, t + 100, NULL, NULL);
+    CHECK(recog_policy_on_face(&p, 1, 0.2f, t + 200, NULL, NULL) == RECOG_DENY);
+    recog_policy_on_no_face(&p, t + 1300);  // past the wrap
+    recog_policy_on_face(&p, 1, 0.9f, t + 1400, NULL, NULL);
+    CHECK(recog_policy_on_face(&p, 1, 0.9f, t + 1500, NULL, NULL) == RECOG_GRANT);
+}
+
 int main(void)
 {
     puts("access_ctrl");
@@ -384,6 +542,21 @@ int main(void)
     RUN(test_db_remove_and_reuse_slot);
     RUN(test_db_long_name_truncated);
     RUN(test_db_serialize_roundtrip);
+
+    puts("recog_policy");
+    RUN(test_rp_rejects_bad_config);
+    RUN(test_rp_two_matches_grant);
+    RUN(test_rp_one_lucky_frame_not_enough);
+    RUN(test_rp_match_on_last_frame_grants);
+    RUN(test_rp_different_users_dont_combine);
+    RUN(test_rp_unknown_denied);
+    RUN(test_rp_nan_never_matches);
+    RUN(test_rp_one_decision_per_visit);
+    RUN(test_rp_rearms_after_face_leaves);
+    RUN(test_rp_rearms_after_max_time);
+    RUN(test_rp_attempt_dropped_if_face_leaves);
+    RUN(test_rp_short_dropout_keeps_attempt);
+    RUN(test_rp_wraparound);
 
     puts("access_log");
     RUN(test_log_format);

@@ -1,13 +1,12 @@
 // Door lock firmware entry point.
 //
-// Pick what runs under menuconfig -> "Door lock": the face detection test,
-// the camera bring-up test (both in main/camera_test.c), or the simulated
-// scenario below.
+// Pick what runs under menuconfig -> "Door lock": the door lock itself
+// (main/doorlock_app.c), the face detection or camera bring-up tests
+// (main/camera_test.c), or the simulated scenario below.
 //
-// The camera, display, and lock hardware aren't connected yet, so this runs a
-// scripted scenario through the real access-control, face-database, and
-// logging components using synthetic face embeddings. Once the camera and
-// recognition model are in, the synthetic embeddings get replaced by real ones.
+// The simulation needs no hardware: it runs a scripted scenario through the
+// real access-control, face-database, and logging components using synthetic
+// face embeddings.
 #include <stdlib.h>
 
 #include "esp_log.h"
@@ -22,6 +21,8 @@
 
 #if CONFIG_DOORLOCK_APP_CAMERA_TEST || CONFIG_DOORLOCK_APP_FACE_TEST
 #include "camera_test.h"
+#elif CONFIG_DOORLOCK_APP_DOORLOCK
+#include "doorlock_app.h"
 #endif
 
 static const char *TAG = "doorlock";
@@ -139,6 +140,8 @@ void app_main(void)
 {
 #if CONFIG_DOORLOCK_APP_CAMERA_TEST || CONFIG_DOORLOCK_APP_FACE_TEST
     camera_test_run();
+#elif CONFIG_DOORLOCK_APP_DOORLOCK
+    doorlock_app_run();
 #else
     run_simulation();
 #endif

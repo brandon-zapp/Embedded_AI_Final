@@ -1,7 +1,7 @@
 # Host unit tests
 
 These tests compile the hardware-free components (`access_ctrl`, `face_db`,
-`access_log`) with your PC's C compiler, so they run without the board.
+`access_log`, `recog_policy`) with your PC's C compiler, so they run without the board.
 They are separate from the ESP-IDF build: `idf.py build` ignores this folder.
 
 ## Requirements
@@ -23,7 +23,7 @@ cmake --build host_test/build
 host_test/build/host_tests        # Windows MSVC: host_test\build\Debug\host_tests.exe
 ```
 
-Expected last line: `98 checks, 0 failed`. The program exits non-zero if any
+Expected last line: `146 checks, 0 failed`. The program exits non-zero if any
 check fails, so it also works in CI.
 
 ## What is covered
@@ -35,4 +35,7 @@ check fails, so it also works in CI.
 - **face_db**: enroll/match with noisy synthetic embeddings, scale invariance,
   multi-sample averaging, error codes, full database, delete and id reuse
   rules, name truncation, and save/load round trip with corruption checks.
+- **recog_policy**: grant on 2 matching frames, deny after 3, one decision per
+  visit, re-arming when the face leaves or after 4 s, NaN scores, and timer
+  wraparound.
 - **access_log**: CSV format, name sanitizing, and small-buffer handling.

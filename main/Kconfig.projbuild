@@ -2,8 +2,10 @@ menu "Door lock"
 
     choice DOORLOCK_APP
         prompt "What the firmware runs"
-        default DOORLOCK_APP_FACE_TEST
+        default DOORLOCK_APP_DOORLOCK
 
+        config DOORLOCK_APP_DOORLOCK
+            bool "Door lock (enroll + recognize)"
         config DOORLOCK_APP_FACE_TEST
             bool "Face detection test (camera + on-board face AI)"
         config DOORLOCK_APP_CAMERA_TEST
@@ -22,5 +24,27 @@ menu "Door lock"
     config DOORLOCK_WIFI_PASSWORD
         string "Wi-Fi password"
         default ""
+
+    config DOORLOCK_OWNER_NAME
+        string "Name used when enrolling with the board's button"
+        default "Brandon"
+        help
+            The first button enrollment uses this name; later ones become
+            "Guest 1", "Guest 2", ... The web page can enroll any name.
+
+    config DOORLOCK_MATCH_THRESHOLD_PCT
+        int "Match threshold (percent similarity needed to unlock)"
+        range 0 100
+        default 55
+        help
+            Cosine similarity x 100 between a face and the enrolled face.
+            Higher = fewer strangers let in, more rejections of the owner.
+            Espressif's own face recognition example uses 50. Tune it from
+            the SCORE lines in the serial log.
+
+    config DOORLOCK_UNLOCK_SECONDS
+        int "Seconds the lock stays open after access is granted"
+        range 1 60
+        default 5
 
 endmenu
