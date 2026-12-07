@@ -104,7 +104,7 @@ pick v5.5.x.
 ### 2. Get the code
 
 ```powershell
-git clone https://github.com/brandon-zapp/Embedded_AI_Final.git
+git clone "repo link"
 cd Embedded_AI_Final
 ```
 
