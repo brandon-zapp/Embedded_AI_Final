@@ -16,6 +16,9 @@
 #if CONFIG_DOORLOCK_LCD
 #include "lcd_ui.h"
 #endif
+#if CONFIG_DOORLOCK_SERVO
+#include "lock_servo.h"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -94,7 +97,9 @@ static void set_lock(bool open)
 {
     if (open == s_lock_open) return;
     s_lock_open = open;
-    // The servo gets driven here once it's connected
+#if CONFIG_DOORLOCK_SERVO
+    lock_servo_set_open(open);
+#endif
     ESP_LOGI(TAG, "LOCK %s", open ? "OPEN" : "closed");
 }
 
@@ -527,6 +532,10 @@ void doorlock_app_run(void)
     }
     ESP_LOGI(TAG, "match threshold %.2f, unlock %d s, lockout after %d failures",
              cfg.match_threshold, CONFIG_DOORLOCK_UNLOCK_SECONDS, cfg.max_failures);
+#if CONFIG_DOORLOCK_SERVO
+    // Starts in the locked position; the door stays locked even if the rest fails
+    if (lock_servo_init() != ESP_OK) ESP_LOGE(TAG, "servo did not start");
+#endif
     set_lock(false);
 
     if (camera_hw_init() != ESP_OK) {

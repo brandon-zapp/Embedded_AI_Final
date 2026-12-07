@@ -81,4 +81,34 @@ menu "Door lock"
         help
             Turn on if red things show up blue.
 
+    config DOORLOCK_SERVO
+        bool "Drive the lock servo (door lock mode)"
+        default y
+
+    config DOORLOCK_SERVO_GPIO
+        int "Servo signal pin (GPIO number)"
+        range 0 48
+        default 12
+        depends on DOORLOCK_SERVO
+        help
+            Free on the FireBeetle 2 ESP32-S3 with the camera and LCD in use:
+            D12 (GPIO 12) or D11 (GPIO 13): wired to the LCD connector's touch
+            lines, which the 2.0" screen doesn't use. Don't pick a camera, LCD,
+            PSRAM or USB pin.
+
+    config DOORLOCK_SERVO_LOCKED_ANGLE
+        int "Servo angle when locked (degrees)"
+        range 0 180
+        default 20
+        depends on DOORLOCK_SERVO
+
+    config DOORLOCK_SERVO_UNLOCKED_ANGLE
+        int "Servo angle when unlocked (degrees)"
+        range 0 180
+        default 110
+        depends on DOORLOCK_SERVO
+        help
+            Swap the two angles if the servo turns the wrong way for your
+            latch (the A334R is a reversed-direction servo).
+
 endmenu
